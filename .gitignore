@@ -1,0 +1,5 @@
+# Your ledger and your key are yours. They never belong in a repository.
+ledger.jsonl
+*.jsonl
+*.key
+__pycache__/

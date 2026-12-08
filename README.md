@@ -39,6 +39,9 @@ python3 sovereign_ledger.py list
 
 # 6. Print a human-readable proof record for one stamp
 python3 sovereign_ledger.py prove contract.pdf --out proof.txt
+
+# 7. See the ledger's identity and current head (for anchoring, below)
+python3 sovereign_ledger.py head
 ```
 
 Keep the ledger somewhere else with `--ledger` (put it before the command):
@@ -82,6 +85,52 @@ There is no network, no consensus, no mining, and no one else's
 computer. It is not that kind of blockchain. It is a ledger you keep
 yourself, sealed with arithmetic.
 
+Stamps take a lock on the ledger while they work, so running two
+stamps at once — or scripting a folder full of them — cannot interleave
+appends and corrupt the chain. (A small `ledger.jsonl.lock` file sits
+beside the ledger; it is just the lock, and it is harmless.)
+
+## The two attacks a chain cannot stop by itself — and the anchor
+
+Be precise about what the chain does. It proves the ledger is
+*consistent with itself*: no entry was edited, reordered, or removed
+from the middle. Two attacks survive that, and you should know both:
+
+1. **Truncation.** Deleting entries from the *end* leaves a shorter
+   chain that still verifies perfectly.
+2. **Wholesale swap.** Replacing the whole file with a different,
+   freshly made ledger also verifies perfectly — including a swap of a
+   *keyed* ledger for an unkeyed one, because "this ledger uses a key"
+   is itself recorded inside the replaceable file.
+
+The defence is an **anchor**: a few values copied somewhere the ledger
+file cannot reach. Run:
+
+```sh
+python3 sovereign_ledger.py head
+```
+
+and write down (or email to yourself, or keep on another machine) the
+three values it prints: the **genesis hash**, the **entry count**, and
+the **head hash**. Later, compare: `head` prints the same three values
+for the ledger as it stands now, and
+
+```sh
+python3 sovereign_ledger.py verify-chain --expect-head <head hash>
+```
+
+fails unless the ledger's head is exactly the anchored one. A
+truncated or swapped ledger is caught the moment its head or genesis
+no longer matches your anchor. Proof records also print the ledger's
+genesis and head at export time, so a proof pins the exact state of
+the ledger it was exported from.
+
+An anchor only helps if it lives somewhere else — a note inside the
+same folder as the ledger is not an anchor. Take a new anchor whenever
+the head changes and you care about the state at that moment; stamps
+you make afterwards move the head, legitimately, and that is what the
+new anchor records.
+
 ## Optional: sign your ledger with a key only you hold
 
 ```sh
@@ -97,6 +146,12 @@ proves the entries were written by whoever holds your key. Lose the key
 and a keyed ledger can no longer be fully verified — back it up like
 anything else you cannot replace.
 
+Know the key's limit, too: it stops someone *without* the key from
+editing entries inside your ledger. It does not stop someone from
+replacing the whole file with a different ledger — that is what the
+anchor above is for. Key files are created readable only by you, and
+the tool warns you if it is handed a key file other users can read.
+
 ## What a stamp proves — and what it does not
 
 Read this section before you rely on a stamp. It is the section the
@@ -106,8 +161,11 @@ paid services leave out.
 
 - These exact bytes were presented to this ledger and recorded, with
   the timestamp written in the block.
-- The ledger has not been altered since: any change to any earlier
-  entry breaks the hash chain, and verification says so.
+- No entry in the ledger was edited, reordered, or removed from the
+  middle: any such change breaks the hash chain, and verification says
+  so. (Entries removed from the *end*, or the whole file swapped, are
+  the two exceptions — the anchor described above is what catches
+  those, and it only works if you took one.)
 
 **A stamp does NOT prove:**
 
@@ -138,11 +196,29 @@ operation was always cheap. What you give up is the outside witness
 - **Back up the ledger file** (and your key file, if you use one) the
   way you back up the files it stamps. The ledger is the proof; lose it
   and the stamps are gone.
+- **Anchor the head** (see above) somewhere the ledger file cannot
+  reach. The backup proves you *have* a ledger; the anchor proves it
+  is *the* ledger, complete.
 - The ledger is append-only by design and by verification: the tool
   never rewrites it, and if anything else does, verification fails.
+  The tool sets the ledger file to owner-only permissions when it
+  creates it, where the operating system allows.
+- **If a crash or power loss cuts an append short**, the tool will
+  tell you the last line is a partial write and refuse to proceed.
+  Nothing before that line is harmed: keep a copy of the file, delete
+  the partial last line, and `verify-chain` will pass again.
 - Your `ledger.jsonl` and `*.key` files are listed in `.gitignore` — if
   you put this tool in a git repository, your ledger and key stay out
   of it by default. They are yours; keep them that way.
+
+## Version note
+
+Version 1.1 reads ledgers written by 1.0 exactly as they are — the
+on-disk format did not change, and no migration is needed. What 1.1
+adds is stricter reading (damaged or malformed lines are plain errors,
+never crashes), locking against concurrent stamps, the `head` command
+and `--expect-head` anchor checks, and proof records that carry the
+ledger's state.
 
 ## Files
 

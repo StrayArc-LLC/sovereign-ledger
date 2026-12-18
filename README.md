@@ -225,8 +225,8 @@ ledger's state.
 - `sovereign_ledger.py` — the whole tool
 - `selftest.py` — end-to-end tests, including the tamper tests
 - `README.md` — this blueprint
-- `LICENSE` — MIT
+- `LICENSE` — AGPLv3
 
 ## License
 
-MIT. Take it, run it, change it, give it away. That is the point.
+AGPLv3. Take it, run it, change it, give it away — and if you build on it, your build stays open on the same terms. That is the point.
